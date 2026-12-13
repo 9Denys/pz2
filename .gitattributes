@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.sol text eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.py text eol=lf
+*.png binary
+*.jpg binary
+*.docx binary

@@ -1,0 +1,9 @@
+{
+  "chainId": 11155111,
+  "contracts": {
+    "CreatorRegistry": "0x7254c99D4b048c7cEEc665DE15Ad2969eEd35e37",
+    "RewardToken": "0x5D6F7065CB21587D3e7aC768bd4605BA47fB4436",
+    "CampaignManager": "0xcafb42a288F921af975F1fd57692EA3A4CE28420"
+  },
+  "deploymentBlock": 12325328
+}

@@ -1,0 +1,134 @@
+name: Crowdfunding
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      shas: ${{ steps.range.outputs.shas }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Enumerate every new commit or the PR merge
+        id: range
+        run: python3 ci/commits.py
+
+  verify:
+    needs: plan
+    name: Verify ${{ matrix.sha }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        sha: ${{ fromJSON(needs.plan.outputs.shas) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      FOUNDRY_INVARIANT_WORKERS: "1"
+      NO_COLOR: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.6"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.18.0"
+          package-manager-cache: false
+      - name: Install pinned tools and libraries
+        id: tools
+        run: |
+          mkdir reports
+          bash ci/install.sh
+      - name: Format, compile and run all tests including fuzz and invariants
+        run: |
+          set -euo pipefail
+          forge fmt --check
+          forge build --offline
+          forge test --offline --fuzz-seed 0x7001 -vv | tee reports/tests.txt
+          grep -Eq '^Ran [0-9]+ test suites .*: ([1-9][0-9]{2,}|[7-9][0-9]|69) tests passed, 0 failed, 0 skipped ' reports/tests.txt
+          grep -F '[PASS] testLessonPaysTwiceAndLeavesPeerUnfunded()' reports/tests.txt
+          grep -F '[PASS] testManagerBlocksNestedRefundAndPaysPeer()' reports/tests.txt
+          test "$(grep -Fc '[PASS] testFuzz' reports/tests.txt)" -ge 7
+          grep -E '^\[PASS\] invariant_Campaigns.*calls: [1-9][0-9]*, reverts: 0' reports/tests.txt
+      - name: Production line and branch coverage
+        run: |
+          set -euo pipefail
+          forge coverage --offline --report summary --report lcov --report-file reports/lcov.info 2>&1 | tee reports/coverage.txt
+          python ci/coverage_gate.py reports/lcov.info | tee reports/thresholds.txt
+      - name: Compare full Slither analysis to the reviewed findings
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          python ci/slither_gate.py 2>&1 | tee reports/slither.log
+      - name: Test and build the Pages site
+        env:
+          REPO: ${{ github.event.repository.name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          base="/$REPO/"
+          if [[ "${REPO,,}" == "${OWNER,,}.github.io" ]]; then base=/; fi
+          npm --prefix frontend ci --no-fund --no-audit
+          npm --prefix frontend test -- --test-reporter=tap | tee reports/frontend.txt
+          grep -Eq '^# pass ([89]|[1-9][0-9]+)$' reports/frontend.txt
+          grep -Fx '# fail 0' reports/frontend.txt
+          grep -Fx '# cancelled 0' reports/frontend.txt
+          grep -Fx '# skipped 0' reports/frontend.txt
+          grep -Fx '# todo 0' reports/frontend.txt
+          npm --prefix frontend run build -- --base "$base" | tee reports/build.txt
+          python ci/check_site.py "$base"
+      - name: Save diagnostic reports even on failure
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checks-${{ matrix.sha }}-${{ github.run_attempt }}
+          path: |
+            reports/tests.txt
+            reports/coverage.txt
+            reports/lcov.info
+            reports/thresholds.txt
+            reports/slither.json
+            reports/slither.log
+            reports/frontend.txt
+            reports/build.txt
+          retention-days: 14
+          if-no-files-found: error
+      - name: Package only the verified default branch tip
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && matrix.sha == github.sha
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: frontend/dist
+
+  pages:
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0c0e12">
+    <title>Crowdfunding</title>
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <a class="brand" href="#campaigns">Crowdfunding</a>
+      <div class="nav-caption">Workspace</div>
+      <nav aria-label="Workspace">
+        <a href="#campaigns"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>Campaigns</a>
+        <a href="#create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create</a>
+        <a href="#activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16M7 13v-3m5 3V7m5 6V4"/></svg>My Activity</a>
+        <a href="#admin" id="admin-link" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6z"/></svg>Admin</a>
+      </nav>
+      <div class="side-status"><span class="status-dot"></span><span id="node-status">Checking network…</span></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <span id="breadcrumb">Workspace / Campaigns</span>
+        <div class="wallet">
+          <span class="network" id="network">Anvil</span>
+          <button type="button" id="connect" data-action="connect">Connect Wallet</button>
+        </div>
+      </header>
+      <main id="main">
+        <div id="session"></div>
+        <section id="tx" aria-live="polite" hidden></section>
+        <section id="view" aria-labelledby="page-title"></section>
+      </main>
+    </div>
+    <dialog id="confirm">
+      <form method="dialog">
+        <h2>Confirm action</h2>
+        <p id="confirm-text"></p>
+        <div class="form-actions"><button value="cancel">Cancel</button><button value="confirm" class="primary">Continue</button></div>
+      </form>
+    </dialog>
+  </body>
+</html>
